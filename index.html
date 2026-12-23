@@ -28,10 +28,12 @@
   .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .filtros>*{width:auto;min-width:150px}
   .tab{overflow:auto;background:#fff;border:1px solid var(--bor);border-radius:12px}
-  table{border-collapse:collapse;width:100%;font-size:13px}
-  th{background:#eef2f7;color:var(--az);text-align:left;padding:7px 8px;white-space:nowrap;position:sticky;top:0;cursor:pointer}
-  td{padding:6px 8px;border-top:1px solid #edf0f4;white-space:nowrap}
-  td.obs{white-space:normal;min-width:160px;max-width:280px;font-size:12px;color:var(--sub)}
+  table{border-collapse:collapse;width:100%;min-width:1560px;table-layout:fixed;font-size:13px}
+  th{background:#eef2f7;color:var(--az);text-align:left;padding:7px 8px;white-space:normal;line-height:1.2;vertical-align:bottom;cursor:pointer}
+  th.num{text-align:right}
+  td{padding:6px 8px;border-top:1px solid #edf0f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  td.obs{white-space:normal;font-size:12px;color:var(--sub)}
+  tfoot td{overflow:visible}
   td.num{text-align:right;font-variant-numeric:tabular-nums}
   tfoot td{font-weight:700;background:#f7f9fc}
   .st{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
@@ -115,7 +117,6 @@
     <div><label>Data prevista p/ pagamento</label><input id="m_prevPag" type="date" class="manual"></div>
     <div><label>Dt pagamento (pago em)</label><input id="m_dtPag" type="date"></div>
     <div><label>CC</label><input id="m_cc"></div>
-    <div><label>Filial</label><input id="m_filial"></div>
     <div><label>Boleto anexado</label><input id="m_boletoNome" disabled></div>
     <div class="l3"><label>Observação</label><textarea id="m_obs" rows="2"></textarea></div>
   </div>
@@ -227,6 +228,9 @@
         SAL = unb64(p.sal); CHAVE = await derivar(senha, SAL);
         try { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(p))); } catch (x) { throw new Error('Senha incorreta.'); }
       }
+      let mig = 0;
+      DADOS.contas.forEach(c => { if (migrar(c)) mig++; });
+      if (mig && tok()) { try { await salvarDados('Apartamento: Enel vai para Energia, condomínio vira Ilirai Imóveis'); } catch (x) {} }
       SENHA = senha; $('#login').style.display = 'none'; $('#app').style.display = ''; montarFiltros(); render();
     } catch (e) { er.textContent = e.message; $('#btEntrar').disabled = false; if (MODO_CRIAR) $('#btEntrar').textContent = 'Criar base de contas'; }
   };
@@ -236,6 +240,11 @@
     if (t === null) return; setTok(t.trim()); location.reload();
   };
 
+  // Apartamento antigo: conta da Enel vai para o bloco da Enel; condomínio/aluguel vira Ilirai Imóveis
+  function migrar(c){
+    if (c.tipo !== 'Apartamento (AP 13 Torre A)') return false;
+    c.tipo = /enel/i.test(c.aba || '') ? 'Energia (Enel)' : 'Ilirai Imóveis'; return true;
+  }
   // ---------- situação ----------
   function situacao(c){
     const hj = hoje();
@@ -249,7 +258,7 @@
 
   // ---------- tela ----------
   const COLS = [['tipo','Tipo de conta'],['aba','Aba de origem'],['descricao','Descrição'],['sc','SC'],['pc','PC'],['prenota','Pré nota'],['cc','CC'],
-    ['venc','Vencimento'],['comp','Competência'],['dtPreNota','Dt da pré nota'],['valor','Valor'],['filial','Filial'],['prevPag','Data prevista p/ pagamento'],
+    ['venc','Vencimento'],['comp','Competência'],['dtPreNota','Dt da pré nota'],['valor','Valor'],['prevPag','Data prevista p/ pagamento'],
     ['dtPag','Dt pagamento'],['sit','Situação'],['obs','Observação']];
   function opcoes(campo){ return [...new Set(DADOS.contas.map(c => c[campo]).filter(Boolean))].sort(); }
   function montarFiltros(){
@@ -291,11 +300,13 @@
       const k = ORD.k, x = k === 'sit' ? situacao(a)[0] : a[k], y = k === 'sit' ? situacao(b)[0] : b[k];
       return (typeof x === 'number' ? x - y : String(x || '').localeCompare(String(y || ''))) * ORD.d;
     });
-    const cab = '<tr>' + COLS.filter(([k]) => k !== 'tipo').map(([k, n]) => `<th data-k="${k}">${n}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '<th class="acoesCol"></th></tr>';
+    const LARG = { aba: 150, descricao: 135, sc: 72, pc: 72, prenota: 110, cc: 92, venc: 92, comp: 120, dtPreNota: 92, valor: 105, prevPag: 100, dtPag: 100, sit: 125, obs: 0 };
+    const colg = '<colgroup>' + COLS.filter(([k]) => k !== 'tipo').map(([k]) => `<col${LARG[k] ? ` style="width:${LARG[k]}px"` : ''}>`).join('') + '<col style="width:92px"></colgroup>';
+    const cab = '<tr>' + COLS.filter(([k]) => k !== 'tipo').map(([k, n]) => `<th data-k="${k}"${k === 'valor' ? ' class="num"' : ''}>${n}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '<th class="acoesCol"></th></tr>';
     const linha = c => {
       const [s, cl] = situacao(c);
       return `<tr><td>${esc(c.aba)}</td><td>${esc(c.descricao)}</td><td>${esc(c.sc)}</td><td>${esc(c.pc)}</td><td>${esc(c.prenota)}</td><td>${esc(c.cc)}</td>
-        <td>${br(c.venc)}</td><td>${compTxt(c.comp)}</td><td>${br(c.dtPreNota)}</td><td class="num">${brl(c.valor)}</td><td>${esc(c.filial)}</td><td>${br(c.prevPag)}</td><td>${br(c.dtPag)}</td>
+        <td>${br(c.venc)}</td><td>${compTxt(c.comp)}</td><td>${br(c.dtPreNota)}</td><td class="num">${brl(c.valor)}</td><td>${br(c.prevPag)}</td><td>${br(c.dtPag)}</td>
         <td><span class="st st-${cl}">${s}</span></td><td class="obs">${esc(c.obs)}</td>
         <td class="acoesCol">${c.boleto ? `<button class="btx" title="Abrir boleto" data-b="${c.id}">📎</button>` : ''}<button class="btx" title="Editar" data-e="${c.id}">✏️</button><button class="btx" title="Excluir" data-x="${c.id}">🗑</button></td></tr>`;
     };
@@ -306,8 +317,8 @@
       return `<section class="bloco"><h2>${esc(g)} <span class="q">${cs.length} conta(s)</span>
         ${atr ? `<span class="a" style="color:var(--vm)">${atr} em atraso</span>` : ''}${vai ? `<span class="a" style="color:var(--lj)">${vai} vai atrasar</span>` : ''}
         <span class="t">${brl(tot)}</span></h2>
-        <div class="tab"><table><thead>${cab}</thead><tbody>${cs.map(linha).join('')}</tbody>
-        <tfoot><tr><td colspan="9">Subtotal ${esc(g)}</td><td class="num">${brl(tot)}</td><td colspan="6"></td></tr></tfoot></table></div></section>`;
+        <div class="tab"><table>${colg}<thead>${cab}</thead><tbody>${cs.map(linha).join('')}</tbody>
+        <tfoot><tr><td colspan="9">Subtotal ${esc(g)}</td><td class="num">${brl(tot)}</td><td colspan="5"></td></tr></tfoot></table></div></section>`;
     }).join('') : '<div class="caixa vazio">Nenhuma conta com esses filtros.</div>';
     $('#totalGeral').innerHTML = `<b>Total geral · ${fs.length} conta(s)</b><b style="font-size:18px;color:var(--az)">${brl(fs.reduce((s, c) => s + c.valor, 0))}</b>`;
     document.querySelectorAll('#blocos th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; ORD = { k, d: ORD.k === k ? -ORD.d : 1 }; render(); });
@@ -317,7 +328,7 @@
   }
 
   // ---------- formulário ----------
-  const CAMPOS = ['tipo','aba','descricao','sc','pc','prenota','venc','comp','dtPreNota','valor','prevPag','dtPag','cc','filial','obs'];
+  const CAMPOS = ['tipo','aba','descricao','sc','pc','prenota','venc','comp','dtPreNota','valor','prevPag','dtPag','cc','obs'];
   function abrir(c){
     if (!tok()) { alert('Para incluir ou alterar, primeiro clique em 🔑 Token e cole o token do GitHub.'); return; }
     EDIT = c || null; PDF = null; $('#lido').textContent = ''; $('#erroModal').textContent = ''; $('#arqPdf').value = '';
@@ -334,7 +345,7 @@
     const mesmos = DADOS.contas.filter(c => c.tipo === tp && (!ds || c.descricao === ds)).sort(ordem);
     const ant = (ab && mesmos.find(c => c.aba === ab)) || mesmos[0];
     if (!ant) return;
-    ['aba','sc','pc','cc','filial'].forEach(k => { $('#m_' + k).value = ant[k] || ''; });
+    ['aba','sc','pc','cc'].forEach(k => { $('#m_' + k).value = ant[k] || ''; });
     if (!ds && ant.descricao) $('#m_descricao').value = ant.descricao;
   }
   $('#m_tipo').addEventListener('change', copiarUltima);
@@ -354,7 +365,7 @@
     const bt = $('#mSalvar'); bt.disabled = true; bt.textContent = 'Salvando...';
     try {
       const atual = await lerArquivo();               // pega a versão mais nova antes de gravar
-      if (atual) DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual)));
+      if (atual) { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual))); DADOS.contas.forEach(migrar); }
       let c = EDIT ? DADOS.contas.find(x => x.id === EDIT.id) : null;
       if (!c) { c = { id: 'c' + Date.now().toString(36), boleto: null, criado: hoje() }; DADOS.contas.push(c); }
       Object.assign(c, v);
@@ -375,7 +386,7 @@
     const c = DADOS.contas.find(x => x.id === id);
     if (!confirm('Excluir a conta ' + c.tipo + ' · ' + c.descricao + ' · venc. ' + br(c.venc) + ' · ' + brl(c.valor) + '?')) return;
     try {
-      const atual = await lerArquivo(); if (atual) DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual)));
+      const atual = await lerArquivo(); if (atual) { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual))); DADOS.contas.forEach(migrar); }
       DADOS.contas = DADOS.contas.filter(x => x.id !== id);
       await salvarDados('Exclui conta ' + c.tipo + ' venc ' + br(c.venc)); montarFiltros(); render();
     } catch (e) { alert(e.message); }
@@ -415,7 +426,7 @@
           por('aba', ant.aba, 'Aba de origem (última conta): ' + ant.aba);
           por('descricao', ant.descricao, 'Descrição (última conta): ' + ant.descricao);
           por('sc', ant.sc, 'SC (última conta): ' + ant.sc); por('pc', ant.pc, 'PC (última conta): ' + ant.pc);
-          por('cc', ant.cc, 'CC (última conta)'); por('filial', ant.filial, 'Filial (última conta)');
+          por('cc', ant.cc, 'CC (última conta)');
           if (!$('#m_comp').value && $('#m_venc').value && ant.comp && ant.venc) {   // mesma distância entre competência e vencimento da última conta
             const dif = (+ant.venc.slice(0,4) * 12 + +ant.venc.slice(5,7)) - (+ant.comp.slice(0,4) * 12 + +ant.comp.slice(5,7));
             const vv = $('#m_venc').value, t = +vv.slice(0,4) * 12 + (+vv.slice(5,7) - 1) - dif;
@@ -432,7 +443,7 @@
     if (/ENEL|ELETROPAULO/.test(U)) { r.tipo = 'Energia (Enel)'; r.aba = 'Enel'; }
     else if (/SABESP/.test(U)) { r.tipo = 'Água (Sabesp)'; r.aba = 'Sabesp'; }
     else if (/CLARO|NET SERVI|EMBRATEL/.test(U)) { r.tipo = 'Internet (Claro)'; r.aba = 'Claro'; }
-    else if (/CONDOM/.test(U)) { r.tipo = 'Apartamento (AP 13 Torre A)'; r.aba = 'Aluguel( Condominio)'; }
+    else if (/CONDOM|ILIRAI/.test(U)) { r.tipo = 'Ilirai Imóveis'; r.aba = 'Aluguel( Condominio)'; r.descricao = 'AP 13 TORRE A'; }
     // linha digitável bancária (47 dígitos): fator de vencimento + valor
     const so = T.replace(/[^\d\s.\-]/g, ' ');
     const mb = so.match(/(\d{5})\.?(\d{5})\s*(\d{5})\.?(\d{6})\s*(\d{5})\.?(\d{6})\s*(\d)\s*(\d{4})(\d{10})/);
