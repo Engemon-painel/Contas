@@ -28,12 +28,13 @@
   .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
   .filtros>*{width:auto;min-width:150px}
   .tab{overflow:auto;background:#fff;border:1px solid var(--bor);border-radius:12px}
-  table{border-collapse:collapse;width:100%;min-width:1560px;table-layout:fixed;font-size:13px}
+  table{border-collapse:collapse;width:100%;min-width:1720px;table-layout:fixed;font-size:13px}
   th{background:#eef2f7;color:var(--az);text-align:left;padding:7px 8px;white-space:normal;line-height:1.2;vertical-align:bottom;cursor:pointer}
   th.num{text-align:right}
   td{padding:6px 8px;border-top:1px solid #edf0f4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   td.obs{white-space:normal;font-size:12px;color:var(--sub)}
   tfoot td{overflow:visible}
+  td.acoesCol{overflow:visible;text-align:left;padding-left:4px}
   td.num{text-align:right;font-variant-numeric:tabular-nums}
   tfoot td{font-weight:700;background:#f7f9fc}
   .st{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
@@ -50,6 +51,11 @@
   .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
   .vazio{padding:30px;text-align:center;color:var(--sub)}
   .bloco{margin-bottom:16px}
+  #quadro table{min-width:0;table-layout:auto;font-size:13px;border:1px solid var(--bor)}
+  #quadro th,#quadro td{border:1px solid var(--bor);white-space:normal;overflow:visible;padding:6px 10px;cursor:default}
+  #quadro th{text-align:center;vertical-align:middle}
+  #quadro td:first-child{font-weight:600;color:var(--az)}
+  #quadro td.c{text-align:center}
   .bloco h2{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:16px;color:var(--az)}
   .bloco h2 .q{font-size:12px;font-weight:400;color:var(--sub)}
   .bloco h2 .t{margin-left:auto;font-size:15px}
@@ -90,6 +96,17 @@
   <main>
     <div id="semToken" class="aviso" style="display:none">Modo só leitura: para incluir ou alterar contas, clique em <b>🔑 Token</b> e cole o token do GitHub deste computador.</div>
     <div class="cards" id="cards"></div>
+    <div class="caixa" id="quadroBox" style="padding:12px 16px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><b style="color:var(--az);font-size:15px">📋 Responsáveis e vencimentos</b>
+        <button class="bt2" id="btQuadro" style="margin-left:auto;padding:4px 10px;font-size:12px">✏️ Editar quadro</button></div>
+      <div id="quadro"></div>
+      <div id="quadroEd" style="display:none">
+        <label>Copie as células do quadro no Excel e cole aqui (Ctrl+V). Cada linha da planilha vira uma linha do quadro.</label>
+        <textarea id="quadroTxt" rows="7" style="font-family:Consolas,monospace;font-size:12px"></textarea>
+        <div class="erro" id="erroQuadro"></div>
+        <div class="acoes" style="margin-top:6px"><button class="bt2" id="qCancelar">Cancelar</button><button class="bt" id="qSalvar">💾 Salvar quadro</button></div>
+      </div>
+    </div>
     <div class="filtros">
       <input id="fBusca" type="search" placeholder="🔎 Buscar (descrição, SC, PC, pré nota...)">
       <select id="fTipo"></select><select id="fComp"></select><select id="fSit"></select>
@@ -122,6 +139,19 @@
   </div>
   <div class="erro" id="erroModal"></div>
   <div class="acoes"><button class="bt2" id="mCancelar">Cancelar</button><button class="bt" id="mSalvar">💾 Salvar</button></div>
+</div></div>
+
+<div id="modalPag" class="modal" style="display:none"><div class="caixa" style="max-width:560px">
+  <h2 style="margin:0 0 6px;color:var(--az)">💲 Registrar pagamento</h2>
+  <p style="margin:0 0 12px;font-size:13px" id="pConta"></p>
+  <div class="drop" id="dropComp">🧾 Arraste aqui o <b>comprovante de pagamento</b> (PDF ou foto) ou <a href="#" id="escolherComp">clique para escolher</a>
+    <input type="file" id="arqComp" accept="application/pdf,image/*" style="display:none"><div class="lido" id="pLido"></div></div>
+  <div class="grade" style="grid-template-columns:1fr 2fr">
+    <div><label>Data do pagamento (pago em)</label><input id="p_dtPag" type="date" class="manual"></div>
+    <div><label>Observação</label><input id="p_obs"></div>
+  </div>
+  <div class="erro" id="erroPag"></div>
+  <div class="acoes"><button class="bt2" id="pCancelar">Cancelar</button><button class="bt" id="pSalvar">💾 Salvar pagamento</button></div>
 </div></div>
 
 <datalist id="dl_tipo"></datalist><datalist id="dl_aba"></datalist><datalist id="dl_descricao"></datalist>
@@ -284,6 +314,7 @@
   function render(){
     $('#atualizado').textContent = DADOS.atualizado ? 'Atualizado em ' + new Date(DADOS.atualizado).toLocaleString('pt-BR') : '';
     $('#semToken').style.display = tok() ? 'none' : '';
+    renderQuadro();
     // cards por tipo
     const tipos = opcoes('tipo'), linhas = [];
     let tot = { n: 0, v: 0, a: 0, va: 0, vai: 0 };
@@ -301,14 +332,13 @@
       return (typeof x === 'number' ? x - y : String(x || '').localeCompare(String(y || ''))) * ORD.d;
     });
     const LARG = { aba: 150, descricao: 135, sc: 72, pc: 72, prenota: 110, cc: 92, venc: 92, comp: 120, dtPreNota: 92, valor: 105, prevPag: 100, dtPag: 100, sit: 125, obs: 0 };
-    const colg = '<colgroup>' + COLS.filter(([k]) => k !== 'tipo').map(([k]) => `<col${LARG[k] ? ` style="width:${LARG[k]}px"` : ''}>`).join('') + '<col style="width:92px"></colgroup>';
-    const cab = '<tr>' + COLS.filter(([k]) => k !== 'tipo').map(([k, n]) => `<th data-k="${k}"${k === 'valor' ? ' class="num"' : ''}>${n}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '<th class="acoesCol"></th></tr>';
+    const colg = '<colgroup><col style="width:118px">' + COLS.filter(([k]) => k !== 'tipo').map(([k]) => `<col${LARG[k] ? ` style="width:${LARG[k]}px"` : ''}>`).join('') + '</colgroup>';
+    const cab = '<tr><th class="acoesCol"></th>' + COLS.filter(([k]) => k !== 'tipo').map(([k, n]) => `<th data-k="${k}"${k === 'valor' ? ' class="num"' : ''}>${n}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>';
     const linha = c => {
       const [s, cl] = situacao(c);
-      return `<tr><td>${esc(c.aba)}</td><td>${esc(c.descricao)}</td><td>${esc(c.sc)}</td><td>${esc(c.pc)}</td><td>${esc(c.prenota)}</td><td>${esc(c.cc)}</td>
+      return `<tr><td class="acoesCol">${c.boleto ? `<button class="btx" title="Abrir boleto" data-b="${c.id}">📎</button>` : ''}${c.comprovante ? `<button class="btx" title="Abrir comprovante de pagamento" data-cv="${c.id}">🧾</button>` : `<button class="btx" title="Registrar pagamento (comprovante e data)" data-pg="${c.id}">💲</button>`}<button class="btx" title="Editar" data-e="${c.id}">✏️</button><button class="btx" title="Excluir" data-x="${c.id}">🗑</button></td><td>${esc(c.aba)}</td><td>${esc(c.descricao)}</td><td>${esc(c.sc)}</td><td>${esc(c.pc)}</td><td>${esc(c.prenota)}</td><td>${esc(c.cc)}</td>
         <td>${br(c.venc)}</td><td>${compTxt(c.comp)}</td><td>${br(c.dtPreNota)}</td><td class="num">${brl(c.valor)}</td><td>${br(c.prevPag)}</td><td>${br(c.dtPag)}</td>
-        <td><span class="st st-${cl}">${s}</span></td><td class="obs">${esc(c.obs)}</td>
-        <td class="acoesCol">${c.boleto ? `<button class="btx" title="Abrir boleto" data-b="${c.id}">📎</button>` : ''}<button class="btx" title="Editar" data-e="${c.id}">✏️</button><button class="btx" title="Excluir" data-x="${c.id}">🗑</button></td></tr>`;
+        <td><span class="st st-${cl}">${s}</span></td><td class="obs">${esc(c.obs)}</td></tr>`;
     };
     const grupos = [...new Set(fs.map(c => c.tipo || 'Sem tipo'))].sort((a, b) => a.localeCompare(b));
     $('#blocos').innerHTML = grupos.length ? grupos.map(g => {
@@ -318,14 +348,52 @@
         ${atr ? `<span class="a" style="color:var(--vm)">${atr} em atraso</span>` : ''}${vai ? `<span class="a" style="color:var(--lj)">${vai} vai atrasar</span>` : ''}
         <span class="t">${brl(tot)}</span></h2>
         <div class="tab"><table>${colg}<thead>${cab}</thead><tbody>${cs.map(linha).join('')}</tbody>
-        <tfoot><tr><td colspan="9">Subtotal ${esc(g)}</td><td class="num">${brl(tot)}</td><td colspan="5"></td></tr></tfoot></table></div></section>`;
+        <tfoot><tr><td colspan="10">Subtotal ${esc(g)}</td><td class="num">${brl(tot)}</td><td colspan="4"></td></tr></tfoot></table></div></section>`;
     }).join('') : '<div class="caixa vazio">Nenhuma conta com esses filtros.</div>';
     $('#totalGeral').innerHTML = `<b>Total geral · ${fs.length} conta(s)</b><b style="font-size:18px;color:var(--az)">${brl(fs.reduce((s, c) => s + c.valor, 0))}</b>`;
     document.querySelectorAll('#blocos th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; ORD = { k, d: ORD.k === k ? -ORD.d : 1 }; render(); });
     document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => abrir(DADOS.contas.find(c => c.id === b.dataset.e)));
     document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => excluir(b.dataset.x));
-    document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => verBoleto(DADOS.contas.find(c => c.id === b.dataset.b)));
+    document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => verAnexo(DADOS.contas.find(c => c.id === b.dataset.b), 'boleto'));
+    document.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => verAnexo(DADOS.contas.find(c => c.id === b.dataset.cv), 'comprovante'));
+    document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => abrirPag(DADOS.contas.find(c => c.id === b.dataset.pg)));
   }
+
+  // ---------- quadro de responsáveis ----------
+  function renderQuadro(){
+    const txt = (DADOS.quadro || '').replace(/\r/g, '').replace(/\n+$/, '');
+    if (!txt.trim()) { $('#quadro').innerHTML = '<div style="color:var(--sub);font-size:13px">Ainda sem quadro. Clique em ✏️ Editar quadro e cole as células da planilha.</div>'; return; }
+    const linhas = txt.split('\n').map(l => l.split('\t').map(x => x.trim()));
+    const n = Math.max(...linhas.map(l => l.length)); linhas.forEach(l => { while (l.length < n) l.push(''); });
+    const nCab = linhas.length > 2 && linhas[0].slice(1).some(Boolean) && !linhas[0][0] ? 2 : 1;   // 2 linhas de cabeçalho (Galpão / Apartamento)
+    let h = '<table>';
+    linhas.forEach((l, i) => {
+      if (i < nCab) {
+        h += '<tr>';
+        if (i === 0 && nCab === 2) {   // junta a célula com as vazias à direita (ex.: Galpão ocupa 2 colunas)
+          for (let j = 0; j < n; j++) { let k = j + 1; if (l[j]) while (k < n && !l[k] && !(linhas[1][k] || '').match(/^obs/i)) k++; h += `<th colspan="${k - j}">${esc(l[j])}</th>`; j = k - 1; }
+        } else l.forEach(c => h += `<th>${esc(c)}</th>`);
+        h += '</tr>';
+      } else h += '<tr>' + l.map((c, j) => `<td${j && c.length <= 8 ? ' class="c"' : ''}>${esc(c)}</td>`).join('') + '</tr>';
+    });
+    $('#quadro').innerHTML = h + '</table>';
+  }
+  $('#btQuadro').onclick = () => {
+    if (!tok()) { alert('Para editar o quadro, primeiro clique em 🔑 Token e cole o token do GitHub.'); return; }
+    $('#quadroTxt').value = DADOS.quadro || ''; $('#erroQuadro').textContent = ''; $('#quadroEd').style.display = ''; $('#quadroTxt').focus();
+  };
+  $('#qCancelar').onclick = () => { $('#quadroEd').style.display = 'none'; };
+  $('#qSalvar').onclick = async () => {
+    const bt = $('#qSalvar'); bt.disabled = true; bt.textContent = 'Salvando...'; $('#erroQuadro').textContent = '';
+    try {
+      const atual = await lerArquivo();
+      if (atual) { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual))); DADOS.contas.forEach(migrar); }
+      DADOS.quadro = $('#quadroTxt').value;
+      await salvarDados('Quadro de responsáveis e vencimentos');
+      $('#quadroEd').style.display = 'none'; render();
+    } catch (e) { $('#erroQuadro').textContent = e.message; }
+    bt.disabled = false; bt.textContent = '💾 Salvar quadro';
+  };
 
   // ---------- formulário ----------
   const CAMPOS = ['tipo','aba','descricao','sc','pc','prenota','venc','comp','dtPreNota','valor','prevPag','dtPag','cc','obs'];
@@ -369,13 +437,7 @@
       let c = EDIT ? DADOS.contas.find(x => x.id === EDIT.id) : null;
       if (!c) { c = { id: 'c' + Date.now().toString(36), boleto: null, criado: hoje() }; DADOS.contas.push(c); }
       Object.assign(c, v);
-      if (PDF) {
-        const cam = 'boletos/' + c.id + '.json';
-        const pac = Object.assign({ nome: PDF.nome }, await cifrar(PDF.bytes));
-        let sha = null; try { const r = await gh(cam); if (r.ok) sha = (await r.json()).sha; } catch (x) {}
-        await gravar(cam, JSON.stringify(pac), sha, 'Boleto ' + (v.tipo || '') + ' ' + br(v.venc));
-        c.boleto = { arq: cam, nome: PDF.nome };
-      }
+      if (PDF) await anexar(c, 'boleto', 'boletos', { nome: PDF.nome, bytes: PDF.bytes, mime: 'application/pdf' }, 'Boleto ' + (v.tipo || '') + ' ' + br(v.venc));
       await salvarDados((EDIT ? 'Altera conta ' : 'Nova conta ') + v.tipo + ' venc ' + br(v.venc));
       $('#modal').style.display = 'none'; montarFiltros(); render();
     } catch (e) { er.textContent = e.message; }
@@ -391,15 +453,84 @@
       await salvarDados('Exclui conta ' + c.tipo + ' venc ' + br(c.venc)); montarFiltros(); render();
     } catch (e) { alert(e.message); }
   }
-  async function verBoleto(c){
+  async function verAnexo(c, campo){
+    const a = c[campo];
     try {
       let p;
-      if (tok()) { const r = await gh(c.boleto.arq + '?t=' + Date.now()); if (!r.ok) throw 0; const j = await r.json(); p = JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\n/g, '')))); }
-      else { const r = await fetch(c.boleto.arq + '?t=' + Date.now()); if (!r.ok) throw 0; p = await r.json(); }
-      const url = URL.createObjectURL(new Blob([await decifrar(p)], { type: 'application/pdf' }));
+      if (tok()) { const r = await gh(a.arq + '?t=' + Date.now()); if (!r.ok) throw 0; const j = await r.json(); p = JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\n/g, '')))); }
+      else { const r = await fetch(a.arq + '?t=' + Date.now()); if (!r.ok) throw 0; p = await r.json(); }
+      const url = URL.createObjectURL(new Blob([await decifrar(p)], { type: p.mime || a.mime || 'application/pdf' }));
       window.open(url, '_blank');
-    } catch (x) { alert('Não consegui abrir o boleto. Se acabou de salvar, espere 1 minuto e tente de novo.'); }
+    } catch (x) { alert('Não consegui abrir o arquivo. Se acabou de salvar, espere 1 minuto e tente de novo.'); }
   }
+  async function anexar(c, campo, pasta, arq, msg){
+    const cam = pasta + '/' + c.id + '.json';
+    const pac = Object.assign({ nome: arq.nome, mime: arq.mime }, await cifrar(arq.bytes));
+    let sha = null; try { const r = await gh(cam); if (r.ok) sha = (await r.json()).sha; } catch (x) {}
+    await gravar(cam, JSON.stringify(pac), sha, msg);
+    c[campo] = { arq: cam, nome: arq.nome, mime: arq.mime };
+  }
+  async function textoPdf(bytes){
+    const doc = await pdfjsLib.getDocument({ data: bytes }).promise; let t = '';
+    for (let i = 1; i <= Math.min(doc.numPages, 3); i++) { const pg = await doc.getPage(i); t += (await pg.getTextContent()).items.map(x => x.str).join(' ') + '\n'; }
+    return t;
+  }
+
+  // ---------- pagamento: comprovante + data ----------
+  let PAG = null, PAGARQ = null;
+  function abrirPag(c){
+    if (!tok()) { alert('Para registrar o pagamento, primeiro clique em 🔑 Token e cole o token do GitHub.'); return; }
+    PAG = c; PAGARQ = null; $('#pLido').textContent = ''; $('#erroPag').textContent = ''; $('#arqComp').value = '';
+    $('#pConta').innerHTML = `<b>${esc(c.tipo)}</b> · ${esc(c.descricao)} · venc. ${br(c.venc)} · <b>${brl(c.valor)}</b>`;
+    $('#p_dtPag').value = c.dtPag || ''; $('#p_obs').value = c.obs || '';
+    $('#modalPag').style.display = '';
+  }
+  $('#pCancelar').onclick = () => { $('#modalPag').style.display = 'none'; };
+  $('#escolherComp').onclick = ev => { ev.preventDefault(); $('#arqComp').click(); };
+  $('#arqComp').onchange = () => { const f = $('#arqComp').files[0]; if (f) lerComp(f); };
+  const dropP = $('#dropComp');
+  dropP.ondragover = ev => { ev.preventDefault(); dropP.classList.add('on'); };
+  dropP.ondragleave = () => dropP.classList.remove('on');
+  dropP.ondrop = ev => { ev.preventDefault(); dropP.classList.remove('on'); const f = ev.dataTransfer.files[0]; if (f) lerComp(f); };
+  async function lerComp(f){
+    const lido = $('#pLido'); lido.style.color = 'var(--sub)'; lido.textContent = 'Lendo ' + f.name + '...';
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const mime = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream');
+    PAGARQ = { nome: f.name, bytes: bytes.slice(), mime };
+    if (!/pdf/.test(mime)) { lido.style.color = 'var(--vd)'; lido.textContent = '✔ Comprovante anexado (' + f.name + '). Como é imagem, preencha a data do pagamento.'; if (!$('#p_dtPag').value) $('#p_dtPag').value = hoje(); return; }
+    try {
+      const T = (await textoPdf(bytes)).replace(/\s+/g, ' '), msgs = ['✔ Comprovante anexado (' + f.name + ')'];
+      const iso = m => m[3] + '-' + m[2] + '-' + m[1];
+      let d = '';
+      const mk = T.match(/(?:DATA D[OA] PAGAMENTO|DATA DE PAGAMENTO|PAGO EM|PAGAMENTO EM|DATA DA TRANSA[ÇC][ÃA]O|DATA DO D[ÉE]BITO|DATA DE D[ÉE]BITO|DEBITADO EM|EFETIVAD[OA] EM|REALIZAD[OA] EM|DATA DA OPERA[ÇC][ÃA]O|DATA DA EFETIVA[ÇC][ÃA]O)[^0-9]{0,30}(\d{2})\/(\d{2})\/(\d{4})/i);
+      if (mk) d = iso(mk);
+      else {   // sem a palavra: a data mais recente que não seja futura
+        const ds = [...T.matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].map(iso).filter(x => x <= hoje()).sort();
+        if (ds.length) d = ds[ds.length - 1];
+      }
+      if (d) { $('#p_dtPag').value = d; msgs.push('✔ Data do pagamento: ' + br(d)); }
+      else { if (!$('#p_dtPag').value) $('#p_dtPag').value = hoje(); msgs.push('Não achei a data no comprovante: confira a data abaixo.'); }
+      const vals = [...T.matchAll(/(\d{1,3}(?:\.\d{3})*,\d{2})/g)].map(m => num(m[1]));
+      if (vals.length) msgs.push(vals.includes(PAG.valor) ? '✔ Valor confere: ' + brl(PAG.valor) : '⚠ Não achei o valor ' + brl(PAG.valor) + ' no comprovante. Confira se é o comprovante certo.');
+      lido.style.color = 'var(--vd)'; lido.textContent = msgs.join('\n');
+    } catch (e) { lido.style.color = 'var(--lj)'; lido.textContent = 'Comprovante anexado, mas não consegui ler o texto. Preencha a data.'; if (!$('#p_dtPag').value) $('#p_dtPag').value = hoje(); }
+  }
+  $('#pSalvar').onclick = async () => {
+    const er = $('#erroPag'); er.textContent = '';
+    const dt = $('#p_dtPag').value; if (!dt) { er.textContent = 'Preencha a data do pagamento.'; return; }
+    if (!PAGARQ && !confirm('Salvar a data do pagamento sem anexar o comprovante?')) return;
+    const bt = $('#pSalvar'); bt.disabled = true; bt.textContent = 'Salvando...';
+    try {
+      const atual = await lerArquivo();
+      if (atual) { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual))); DADOS.contas.forEach(migrar); }
+      const c = DADOS.contas.find(x => x.id === PAG.id); if (!c) throw new Error('Essa conta não existe mais. Recarregue a página.');
+      c.dtPag = dt; c.obs = $('#p_obs').value.trim();
+      if (PAGARQ) await anexar(c, 'comprovante', 'comprovantes', PAGARQ, 'Comprovante ' + c.tipo + ' venc ' + br(c.venc));
+      await salvarDados('Pagamento ' + c.tipo + ' venc ' + br(c.venc) + ' pago em ' + br(dt));
+      $('#modalPag').style.display = 'none'; render();
+    } catch (e) { er.textContent = e.message; }
+    bt.disabled = false; bt.textContent = '💾 Salvar pagamento';
+  };
 
   // ---------- leitura do boleto ----------
   if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
