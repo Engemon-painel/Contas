@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contas do galpão</title>
+<style>
+  :root{--az:#1b365d;--az2:#47a9c4;--cin:#f4f6f9;--bor:#dde2ea;--txt:#1f2937;--sub:#6b7280;--vm:#c8102e;--lj:#e07b00;--vd:#16803c}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 "Segoe UI",Calibri,Arial,sans-serif;background:var(--cin);color:var(--txt)}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:0;padding:7px 12px}
+  .bt{background:var(--az);color:#fff}.bt2{background:#e7ebf1;color:var(--az)}.bt3{background:var(--az2);color:#fff}
+  .btx{background:none;padding:3px 5px;font-size:15px}
+  input,select,textarea{font:inherit;padding:6px 8px;border:1px solid #c9d1dc;border-radius:7px;background:#fff;width:100%}
+  label{font-size:12px;color:var(--sub);display:block;margin-bottom:3px}
+  .caixa{background:#fff;border:1px solid var(--bor);border-radius:14px;padding:22px;box-shadow:0 2px 6px rgba(20,33,61,.06)}
+  #login{max-width:380px;margin:70px auto}
+  #login h1{margin:0 0 4px;font-size:21px;color:var(--az)}
+  .erro{color:var(--vm);font-size:13px;min-height:18px;margin:8px 0}
+  .topo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--az);color:#fff;padding:10px 18px;position:sticky;top:0;z-index:5}
+  .topo b{font-size:16px}.topo .esp{flex:1;font-size:12px;opacity:.8}
+  main{padding:16px 18px;max-width:1500px;margin:auto}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid var(--bor);border-radius:12px;padding:10px 14px}
+  .card h3{margin:0 0 4px;font-size:12px;color:var(--sub);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+  .card .v{font-size:20px;font-weight:700;color:var(--az)}
+  .card .s{font-size:12px;color:var(--sub)}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .filtros>*{width:auto;min-width:150px}
+  .tab{overflow:auto;background:#fff;border:1px solid var(--bor);border-radius:12px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th{background:#eef2f7;color:var(--az);text-align:left;padding:7px 8px;white-space:nowrap;position:sticky;top:0;cursor:pointer}
+  td{padding:6px 8px;border-top:1px solid #edf0f4;white-space:nowrap}
+  td.obs{white-space:normal;min-width:160px;max-width:280px;font-size:12px;color:var(--sub)}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tfoot td{font-weight:700;background:#f7f9fc}
+  .st{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .st-pago{background:#e3f4e8;color:var(--vd)}.st-pagoatr{background:#fdf0dc;color:#a15c00}
+  .st-dia{background:#e6f1fb;color:#185c99}.st-vai{background:#fff1d6;color:var(--lj)}.st-atr{background:#fde3e6;color:var(--vm)}.st-hoje{background:#ffe7c2;color:#9a5200}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;z-index:20;overflow:auto}
+  .modal .caixa{width:100%;max-width:820px}
+  .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 14px}
+  .grade .l2{grid-column:span 2}.grade .l3{grid-column:span 3}
+  .manual{background:#fffbe6}
+  .drop{border:2px dashed #b8c4d4;border-radius:12px;padding:18px;text-align:center;color:var(--sub);margin-bottom:12px;background:#f8fafc}
+  .drop.on{border-color:var(--az2);background:#eef8fb}
+  .lido{font-size:12px;color:var(--vd);margin-top:6px;white-space:pre-line;text-align:left}
+  .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .vazio{padding:30px;text-align:center;color:var(--sub)}
+  .bloco{margin-bottom:16px}
+  .bloco h2{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:16px;color:var(--az)}
+  .bloco h2 .q{font-size:12px;font-weight:400;color:var(--sub)}
+  .bloco h2 .t{margin-left:auto;font-size:15px}
+  .bloco h2 .a{font-size:12px;font-weight:600}
+  .aviso{background:#fff7e0;border:1px solid #f1d58a;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
+  @media (max-width:700px){.grade{grid-template-columns:1fr 1fr}.grade .l3{grid-column:span 2}}
+  @media print{.topo,.filtros,.acoesCol,#btsTopo{display:none!important}.bloco{break-inside:avoid}body{background:#fff}main{padding:0}}
+</style>
+</head>
+<body>
+
+<div id="login" class="caixa">
+  <h1>💡 Contas do galpão</h1>
+  <p style="margin:0 0 16px;color:var(--sub);font-size:13px" id="loginTxt">Digite a senha para ver as contas.</p>
+  <form id="fLogin">
+    <div id="blocoCriar" style="display:none">
+      <label>Base inicial (arquivo contas-inicial.json)</label><input type="file" id="arqIni" accept=".json"><br><br>
+      <label>Token do GitHub (só no seu computador)</label><input type="password" id="tokIni" autocomplete="off"><br><br>
+    </div>
+    <label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password">
+    <div id="blocoSenha2" style="display:none"><br><label for="senha2">Repita a senha</label><input type="password" id="senha2" autocomplete="new-password"></div>
+    <div class="erro" id="erroLogin"></div>
+    <button class="bt" style="width:100%" id="btEntrar">Entrar</button>
+  </form>
+</div>
+
+<div id="app" style="display:none">
+  <div class="topo">
+    <b>💡 Contas do galpão</b><span class="esp" id="atualizado"></span>
+    <span id="btsTopo" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="bt3" id="btNova">＋ Nova conta (boleto PDF)</button>
+      <button class="bt2" id="btExcel">⬇ Baixar Excel</button>
+      <button class="bt2" id="btImprimir">🖨 Imprimir</button>
+      <button class="bt2" id="btToken">🔑 Token</button>
+      <button class="bt2" id="btSair">Sair</button>
+    </span>
+  </div>
+  <main>
+    <div id="semToken" class="aviso" style="display:none">Modo só leitura: para incluir ou alterar contas, clique em <b>🔑 Token</b> e cole o token do GitHub deste computador.</div>
+    <div class="cards" id="cards"></div>
+    <div class="filtros">
+      <input id="fBusca" type="search" placeholder="🔎 Buscar (descrição, SC, PC, pré nota...)">
+      <select id="fTipo"></select><select id="fComp"></select><select id="fSit"></select>
+    </div>
+    <div id="blocos"></div>
+    <div class="card" id="totalGeral" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center"></div>
+  </main>
+</div>
+
+<div id="modal" class="modal" style="display:none"><div class="caixa">
+  <h2 style="margin:0 0 12px;color:var(--az)" id="mTitulo">Nova conta</h2>
+  <div class="drop" id="drop">📄 Arraste aqui o <b>PDF do boleto</b> ou <a href="#" id="escolherPdf">clique para escolher</a>
+    <input type="file" id="arqPdf" accept="application/pdf" style="display:none"><div class="lido" id="lido"></div></div>
+  <div class="grade">
+    <div><label>Tipo de conta</label><input id="m_tipo" list="dl_tipo" class="manual"></div>
+    <div><label>Aba de origem</label><input id="m_aba" list="dl_aba" class="manual"></div>
+    <div><label>Descrição</label><input id="m_descricao" list="dl_descricao" class="manual"></div>
+    <div><label>SC</label><input id="m_sc" class="manual"></div>
+    <div><label>PC</label><input id="m_pc" class="manual"></div>
+    <div><label>Pré nota</label><input id="m_prenota" class="manual"></div>
+    <div><label>Vencimento</label><input id="m_venc" type="date" class="manual"></div>
+    <div><label>Competência</label><input id="m_comp" type="month" class="manual"></div>
+    <div><label>Dt da pré nota</label><input id="m_dtPreNota" type="date" class="manual"></div>
+    <div><label>Valor (R$)</label><input id="m_valor" inputmode="decimal" class="manual"></div>
+    <div><label>Data prevista p/ pagamento</label><input id="m_prevPag" type="date" class="manual"></div>
+    <div><label>Dt pagamento (pago em)</label><input id="m_dtPag" type="date"></div>
+    <div><label>CC</label><input id="m_cc"></div>
+    <div><label>Filial</label><input id="m_filial"></div>
+    <div><label>Boleto anexado</label><input id="m_boletoNome" disabled></div>
+    <div class="l3"><label>Observação</label><textarea id="m_obs" rows="2"></textarea></div>
+  </div>
+  <div class="erro" id="erroModal"></div>
+  <div class="acoes"><button class="bt2" id="mCancelar">Cancelar</button><button class="bt" id="mSalvar">💾 Salvar</button></div>
+</div></div>
+
+<datalist id="dl_tipo"></datalist><datalist id="dl_aba"></datalist><datalist id="dl_descricao"></datalist>
+
+<script src="pdf.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const MES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  const ARQ = 'contas.enc.json';
+  const DONO = location.hostname.endsWith('github.io') ? location.hostname.split('.')[0] : 'Engemon-painel';
+  const REPO = (location.hostname.endsWith('github.io') && location.pathname.split('/')[1]) || 'Contas';
+  const API = `https://api.github.com/repos/${DONO}/${REPO}/contents/`;
+  let SENHA = '', SAL = null, CHAVE = null, SHA = null, DADOS = null, EDIT = null, PDF = null, ORD = { k: 'venc', d: -1 };
+
+  // ---------- utilidades ----------
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const br = d => d ? d.slice(8,10) + '/' + d.slice(5,7) + '/' + d.slice(0,4) : '';
+  const brl = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const compTxt = c => c ? MES[+c.slice(5,7) - 1] + '/' + c.slice(0,4) : '';
+  const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  const b64 = u => { let s = ''; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const tok = () => { try { return localStorage.getItem('contas_token') || ''; } catch (x) { return ''; } };
+  const setTok = t => { try { t ? localStorage.setItem('contas_token', t) : localStorage.removeItem('contas_token'); } catch (x) {} };
+  const num = s => { s = String(s ?? '').replace(/[R$\s]/g, ''); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); return Math.round(parseFloat(s) * 100) / 100 || 0; };
+
+  // ---------- criptografia ----------
+  async function derivar(senha, sal){
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function cifrar(bytes){ const iv = crypto.getRandomValues(new Uint8Array(12)); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, CHAVE, bytes)) }; }
+  async function decifrar(o){ return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, CHAVE, unb64(o.ct))); }
+
+  // ---------- GitHub ----------
+  async function gh(caminho, op){
+    const r = await fetch(API + caminho, Object.assign({ headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' } }, op || {}));
+    if (r.status === 401) throw new Error('Token recusado pelo GitHub (401). Gere outro e cole em 🔑 Token.');
+    if (r.status === 403) throw new Error('Token sem permissão de escrita neste repositório (403).');
+    return r;
+  }
+  async function lerArquivo(){
+    if (tok()) {
+      const r = await gh(ARQ + '?t=' + Date.now(), { cache: 'no-store' });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('Erro ao ler do GitHub (' + r.status + ').');
+      const j = await r.json(); SHA = j.sha;
+      return JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\n/g, ''))));
+    }
+    const r = await fetch(ARQ + '?t=' + Date.now(), { cache: 'no-store' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('Erro ao ler as contas (' + r.status + ').');
+    return r.json();
+  }
+  async function gravar(caminho, texto, sha, msg){
+    const corpo = { message: msg, content: b64(new TextEncoder().encode(texto)) }; if (sha) corpo.sha = sha;
+    const r = await gh(caminho, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    if (r.status === 409 || r.status === 422) throw new Error('CONFLITO');
+    if (!r.ok) throw new Error('Não consegui salvar no GitHub (' + r.status + ').');
+    return (await r.json()).content.sha;
+  }
+  async function salvarDados(msg){
+    if (!tok()) throw new Error('Sem token: clique em 🔑 Token antes de salvar.');
+    DADOS.atualizado = new Date().toISOString();
+    const pacote = Object.assign({ v: 1, sal: b64(SAL) }, await cifrar(new TextEncoder().encode(JSON.stringify(DADOS))));
+    try { SHA = await gravar(ARQ, JSON.stringify(pacote), SHA, msg); }
+    catch (e) {
+      if (e.message !== 'CONFLITO') throw e;
+      throw new Error('Outra pessoa salvou ao mesmo tempo. Recarregue a página (F5) e faça de novo.');
+    }
+  }
+
+  // ---------- login / primeira carga ----------
+  let MODO_CRIAR = false;
+  async function iniciar(){
+    try {
+      const f = await lerArquivo();
+      if (!f) {
+        MODO_CRIAR = true; $('#blocoCriar').style.display = ''; $('#blocoSenha2').style.display = '';
+        $('#loginTxt').textContent = 'Primeira vez: escolha a base inicial, cole o token do GitHub e crie a senha das contas.';
+        $('#btEntrar').textContent = 'Criar base de contas';
+      } else window.__pacote = f;
+    } catch (e) { $('#erroLogin').textContent = e.message; }
+  }
+  $('#fLogin').onsubmit = async ev => {
+    ev.preventDefault(); const er = $('#erroLogin'); er.textContent = '';
+    const senha = $('#senha').value; if (!senha) { er.textContent = 'Digite a senha.'; return; }
+    try {
+      if (MODO_CRIAR) {
+        if (senha.length < 8) throw new Error('Use pelo menos 8 caracteres na senha.');
+        if (senha !== $('#senha2').value) throw new Error('As duas senhas não são iguais.');
+        const arq = $('#arqIni').files[0]; if (!arq) throw new Error('Escolha o arquivo contas-inicial.json.');
+        const t = $('#tokIni').value.trim(); if (!t) throw new Error('Cole o token do GitHub.');
+        setTok(t);
+        const ini = JSON.parse(await arq.text()); if (!Array.isArray(ini.contas)) throw new Error('Arquivo de base inválido.');
+        SAL = crypto.getRandomValues(new Uint8Array(16)); CHAVE = await derivar(senha, SAL);
+        DADOS = { versao: 1, contas: ini.contas }; SHA = null;
+        $('#btEntrar').disabled = true; $('#btEntrar').textContent = 'Enviando...';
+        await salvarDados('Base inicial de contas');
+      } else {
+        const p = window.__pacote || await lerArquivo();
+        SAL = unb64(p.sal); CHAVE = await derivar(senha, SAL);
+        try { DADOS = JSON.parse(new TextDecoder().decode(await decifrar(p))); } catch (x) { throw new Error('Senha incorreta.'); }
+      }
+      SENHA = senha; $('#login').style.display = 'none'; $('#app').style.display = ''; montarFiltros(); render();
+    } catch (e) { er.textContent = e.message; $('#btEntrar').disabled = false; if (MODO_CRIAR) $('#btEntrar').textContent = 'Criar base de contas'; }
+  };
+  $('#btSair').onclick = () => location.reload();
+  $('#btToken').onclick = () => {
+    const t = prompt('Cole o token do GitHub (fica salvo só neste navegador). Deixe vazio para apagar.', '');
+    if (t === null) return; setTok(t.trim()); location.reload();
+  };
+
+  // ---------- situação ----------
+  function situacao(c){
+    const hj = hoje();
+    if (c.dtPag) return c.venc && c.dtPag > c.venc ? ['Pago em atraso', 'pagoatr'] : ['Pago', 'pago'];
+    if (!c.venc) return ['Sem vencimento', 'dia'];
+    if (c.venc < hj) return ['Em atraso', 'atr'];
+    if (c.prevPag && c.prevPag > c.venc) return ['Vai atrasar', 'vai'];
+    if (c.venc === hj) return ['Vence hoje', 'hoje'];
+    return ['Em dia', 'dia'];
+  }
+
+  // ---------- tela ----------
+  const COLS = [['tipo','Tipo de conta'],['aba','Aba de origem'],['descricao','Descrição'],['sc','SC'],['pc','PC'],['prenota','Pré nota'],['cc','CC'],
+    ['venc','Vencimento'],['comp','Competência'],['dtPreNota','Dt da pré nota'],['valor','Valor'],['filial','Filial'],['prevPag','Data prevista p/ pagamento'],
+    ['dtPag','Dt pagamento'],['sit','Situação'],['obs','Observação']];
+  function opcoes(campo){ return [...new Set(DADOS.contas.map(c => c[campo]).filter(Boolean))].sort(); }
+  function montarFiltros(){
+    $('#fTipo').innerHTML = '<option value="">Todos os tipos</option>' + opcoes('tipo').map(t => `<option>${esc(t)}</option>`).join('');
+    const comps = opcoes('comp').reverse();
+    $('#fComp').innerHTML = '<option value="">Todas as competências</option>' + comps.map(c => `<option value="${c}">${compTxt(c)}</option>`).join('');
+    $('#fSit').innerHTML = '<option value="">Todas as situações</option><option value="aberto">Em aberto (não pagas)</option>' +
+      ['Em atraso','Vai atrasar','Vence hoje','Em dia','Pago','Pago em atraso'].map(s => `<option>${s}</option>`).join('');
+    ['tipo','aba','descricao'].forEach(k => $('#dl_' + k).innerHTML = opcoes(k).map(v => `<option value="${esc(v)}">`).join(''));
+  }
+  ['#fBusca','#fTipo','#fComp','#fSit'].forEach(s => $(s).addEventListener('input', render));
+  function filtradas(){
+    const b = $('#fBusca').value.toLowerCase().trim(), t = $('#fTipo').value, cp = $('#fComp').value, st = $('#fSit').value;
+    return DADOS.contas.filter(c => {
+      const s = situacao(c)[0];
+      if (t && c.tipo !== t) return false;
+      if (cp && c.comp !== cp) return false;
+      if (st === 'aberto' ? !!c.dtPag : (st && s !== st)) return false;
+      if (b && !Object.values(c).join(' ').toLowerCase().includes(b)) return false;
+      return true;
+    });
+  }
+  function render(){
+    $('#atualizado').textContent = DADOS.atualizado ? 'Atualizado em ' + new Date(DADOS.atualizado).toLocaleString('pt-BR') : '';
+    $('#semToken').style.display = tok() ? 'none' : '';
+    // cards por tipo
+    const tipos = opcoes('tipo'), linhas = [];
+    let tot = { n: 0, v: 0, a: 0, va: 0, vai: 0 };
+    tipos.forEach(tp => {
+      const cs = DADOS.contas.filter(c => c.tipo === tp), atr = cs.filter(c => situacao(c)[0] === 'Em atraso');
+      const r = { n: cs.length, v: cs.reduce((s, c) => s + c.valor, 0), a: atr.length, va: atr.reduce((s, c) => s + c.valor, 0), vai: cs.filter(c => situacao(c)[0] === 'Vai atrasar').length };
+      Object.keys(tot).forEach(k => tot[k] += r[k]); linhas.push([tp, r]);
+    });
+    linhas.push(['Total', tot]);
+    $('#cards').innerHTML = linhas.map(([tp, r]) => `<div class="card"${tp === 'Total' ? ' style="border-color:var(--az)"' : ''}><h3>${esc(tp)}</h3><div class="v">${brl(r.v)}</div>
+      <div class="s">${r.n} conta(s)${r.a ? ` · <b style="color:var(--vm)">${r.a} em atraso (${brl(r.va)})</b>` : ''}${r.vai ? ` · <b style="color:var(--lj)">${r.vai} vai atrasar</b>` : ''}</div></div>`).join('');
+    // tabela
+    const fs = filtradas().slice().sort((a, b) => {
+      const k = ORD.k, x = k === 'sit' ? situacao(a)[0] : a[k], y = k === 'sit' ? situacao(b)[0] : b[k];
+      return (typeof x === 'number' ? x - y : String(x || '').localeCompare(String(y || ''))) * ORD.d;
+    });
+    const cab = '<tr>' + COLS.filter(([k]) => k !== 'tipo').map(([k, n]) => `<th data-k="${k}">${n}${ORD.k === k ? (ORD.d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '<th class="acoesCol"></th></tr>';
+    const linha = c => {
+      const [s, cl] = situacao(c);
+      return `<tr><td>${esc(c.aba)}</td><td>${esc(c.descricao)}</td><td>${esc(c.sc)}</td><td>${esc(c.pc)}</td><td>${esc(c.prenota)}</td><td>${esc(c.cc)}</td>
+        <td>${br(c.venc)}</td><td>${compTxt(c.comp)}</td><td>${br(c.dtPreNota)}</td><td class="num">${brl(c.valor)}</td><td>${esc(c.filial)}</td><td>${br(c.prevPag)}</td><td>${br(c.dtPag)}</td>
+        <td><span class="st st-${cl}">${s}</span></td><td class="obs">${esc(c.obs)}</td>
+        <td class="acoesCol">${c.boleto ? `<button class="btx" title="Abrir boleto" data-b="${c.id}">📎</button>` : ''}<button class="btx" title="Editar" data-e="${c.id}">✏️</button><button class="btx" title="Excluir" data-x="${c.id}">🗑</button></td></tr>`;
+    };
+    const grupos = [...new Set(fs.map(c => c.tipo || 'Sem tipo'))].sort((a, b) => a.localeCompare(b));
+    $('#blocos').innerHTML = grupos.length ? grupos.map(g => {
+      const cs = fs.filter(c => (c.tipo || 'Sem tipo') === g), tot = cs.reduce((s, c) => s + c.valor, 0);
+      const atr = cs.filter(c => situacao(c)[0] === 'Em atraso').length, vai = cs.filter(c => situacao(c)[0] === 'Vai atrasar').length;
+      return `<section class="bloco"><h2>${esc(g)} <span class="q">${cs.length} conta(s)</span>
+        ${atr ? `<span class="a" style="color:var(--vm)">${atr} em atraso</span>` : ''}${vai ? `<span class="a" style="color:var(--lj)">${vai} vai atrasar</span>` : ''}
+        <span class="t">${brl(tot)}</span></h2>
+        <div class="tab"><table><thead>${cab}</thead><tbody>${cs.map(linha).join('')}</tbody>
+        <tfoot><tr><td colspan="9">Subtotal ${esc(g)}</td><td class="num">${brl(tot)}</td><td colspan="6"></td></tr></tfoot></table></div></section>`;
+    }).join('') : '<div class="caixa vazio">Nenhuma conta com esses filtros.</div>';
+    $('#totalGeral').innerHTML = `<b>Total geral · ${fs.length} conta(s)</b><b style="font-size:18px;color:var(--az)">${brl(fs.reduce((s, c) => s + c.valor, 0))}</b>`;
+    document.querySelectorAll('#blocos th[data-k]').forEach(th => th.onclick = () => { const k = th.dataset.k; ORD = { k, d: ORD.k === k ? -ORD.d : 1 }; render(); });
+    document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => abrir(DADOS.contas.find(c => c.id === b.dataset.e)));
+    document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => excluir(b.dataset.x));
+    document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => verBoleto(DADOS.contas.find(c => c.id === b.dataset.b)));
+  }
+
+  // ---------- formulário ----------
+  const CAMPOS = ['tipo','aba','descricao','sc','pc','prenota','venc','comp','dtPreNota','valor','prevPag','dtPag','cc','filial','obs'];
+  function abrir(c){
+    if (!tok()) { alert('Para incluir ou alterar, primeiro clique em 🔑 Token e cole o token do GitHub.'); return; }
+    EDIT = c || null; PDF = null; $('#lido').textContent = ''; $('#erroModal').textContent = ''; $('#arqPdf').value = '';
+    $('#mTitulo').textContent = c ? 'Editar conta' : 'Nova conta';
+    CAMPOS.forEach(k => $('#m_' + k).value = c ? (k === 'valor' ? String(c.valor).replace('.', ',') : (c[k] || '')) : '');
+    $('#m_boletoNome').value = c && c.boleto ? c.boleto.nome : '';
+    $('#modal').style.display = '';
+  }
+  $('#btNova').onclick = () => abrir(null);
+  // ao trocar Tipo ou Descrição, copia SC, PC, CC, Filial e Aba da última conta igual
+  function copiarUltima(){
+    const tp = $('#m_tipo').value.trim(), ds = $('#m_descricao').value.trim(); if (!tp) return;
+    const ab = $('#m_aba').value.trim(), ordem = (a, b) => (b.venc || '').localeCompare(a.venc || '');
+    const mesmos = DADOS.contas.filter(c => c.tipo === tp && (!ds || c.descricao === ds)).sort(ordem);
+    const ant = (ab && mesmos.find(c => c.aba === ab)) || mesmos[0];
+    if (!ant) return;
+    ['aba','sc','pc','cc','filial'].forEach(k => { $('#m_' + k).value = ant[k] || ''; });
+    if (!ds && ant.descricao) $('#m_descricao').value = ant.descricao;
+  }
+  $('#m_tipo').addEventListener('change', copiarUltima);
+  $('#m_descricao').addEventListener('change', copiarUltima);
+  $('#mCancelar').onclick = () => { $('#modal').style.display = 'none'; };
+  $('#escolherPdf').onclick = ev => { ev.preventDefault(); $('#arqPdf').click(); };
+  $('#arqPdf').onchange = () => { const f = $('#arqPdf').files[0]; if (f) lerPdf(f); };
+  const drop = $('#drop');
+  drop.ondragover = ev => { ev.preventDefault(); drop.classList.add('on'); };
+  drop.ondragleave = () => drop.classList.remove('on');
+  drop.ondrop = ev => { ev.preventDefault(); drop.classList.remove('on'); const f = ev.dataTransfer.files[0]; if (f) lerPdf(f); };
+
+  $('#mSalvar').onclick = async () => {
+    const er = $('#erroModal'); er.textContent = '';
+    const v = {}; CAMPOS.forEach(k => v[k] = $('#m_' + k).value.trim()); v.valor = num(v.valor);
+    if (!v.tipo || !v.venc || !v.valor) { er.textContent = 'Preencha pelo menos Tipo de conta, Vencimento e Valor.'; return; }
+    const bt = $('#mSalvar'); bt.disabled = true; bt.textContent = 'Salvando...';
+    try {
+      const atual = await lerArquivo();               // pega a versão mais nova antes de gravar
+      if (atual) DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual)));
+      let c = EDIT ? DADOS.contas.find(x => x.id === EDIT.id) : null;
+      if (!c) { c = { id: 'c' + Date.now().toString(36), boleto: null, criado: hoje() }; DADOS.contas.push(c); }
+      Object.assign(c, v);
+      if (PDF) {
+        const cam = 'boletos/' + c.id + '.json';
+        const pac = Object.assign({ nome: PDF.nome }, await cifrar(PDF.bytes));
+        let sha = null; try { const r = await gh(cam); if (r.ok) sha = (await r.json()).sha; } catch (x) {}
+        await gravar(cam, JSON.stringify(pac), sha, 'Boleto ' + (v.tipo || '') + ' ' + br(v.venc));
+        c.boleto = { arq: cam, nome: PDF.nome };
+      }
+      await salvarDados((EDIT ? 'Altera conta ' : 'Nova conta ') + v.tipo + ' venc ' + br(v.venc));
+      $('#modal').style.display = 'none'; montarFiltros(); render();
+    } catch (e) { er.textContent = e.message; }
+    bt.disabled = false; bt.textContent = '💾 Salvar';
+  };
+  async function excluir(id){
+    if (!tok()) { alert('Para excluir, primeiro clique em 🔑 Token.'); return; }
+    const c = DADOS.contas.find(x => x.id === id);
+    if (!confirm('Excluir a conta ' + c.tipo + ' · ' + c.descricao + ' · venc. ' + br(c.venc) + ' · ' + brl(c.valor) + '?')) return;
+    try {
+      const atual = await lerArquivo(); if (atual) DADOS = JSON.parse(new TextDecoder().decode(await decifrar(atual)));
+      DADOS.contas = DADOS.contas.filter(x => x.id !== id);
+      await salvarDados('Exclui conta ' + c.tipo + ' venc ' + br(c.venc)); montarFiltros(); render();
+    } catch (e) { alert(e.message); }
+  }
+  async function verBoleto(c){
+    try {
+      let p;
+      if (tok()) { const r = await gh(c.boleto.arq + '?t=' + Date.now()); if (!r.ok) throw 0; const j = await r.json(); p = JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\n/g, '')))); }
+      else { const r = await fetch(c.boleto.arq + '?t=' + Date.now()); if (!r.ok) throw 0; p = await r.json(); }
+      const url = URL.createObjectURL(new Blob([await decifrar(p)], { type: 'application/pdf' }));
+      window.open(url, '_blank');
+    } catch (x) { alert('Não consegui abrir o boleto. Se acabou de salvar, espere 1 minuto e tente de novo.'); }
+  }
+
+  // ---------- leitura do boleto ----------
+  if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+  async function lerPdf(f){
+    const lido = $('#lido'); lido.style.color = 'var(--sub)'; lido.textContent = 'Lendo ' + f.name + '...';
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      PDF = { nome: f.name, bytes: bytes.slice() };
+      $('#m_boletoNome').value = f.name;
+      const doc = await pdfjsLib.getDocument({ data: bytes }).promise; let texto = '';
+      for (let i = 1; i <= Math.min(doc.numPages, 3); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); texto += tc.items.map(x => x.str).join(' ') + '\n'; }
+      const r = extrair(texto), msgs = [];
+      if (!texto.replace(/\s/g, '')) { lido.style.color = 'var(--lj)'; lido.textContent = 'O PDF parece ser uma imagem (sem texto). O boleto fica anexado, mas preencha os campos à mão.'; return; }
+      const por = (k, val, rot) => { if (val && !$('#m_' + k).value) { $('#m_' + k).value = val; msgs.push('✔ ' + rot); } };
+      por('tipo', r.tipo, 'Tipo de conta: ' + r.tipo); por('aba', r.aba, 'Aba de origem: ' + r.aba);
+      por('venc', r.venc, 'Vencimento: ' + br(r.venc));
+      if (r.valor) por('valor', r.valor.toFixed(2).replace('.', ','), 'Valor: ' + brl(r.valor));
+      if (r.comp) por('comp', r.comp, 'Competência: ' + compTxt(r.comp));
+      // sugestões a partir da última conta do mesmo tipo
+      const tipo = $('#m_tipo').value;
+      if (tipo) {
+        const ant = DADOS.contas.filter(c => c.tipo === tipo).sort((a, b) => (b.venc || '').localeCompare(a.venc || ''))[0];
+        if (ant) {
+          por('aba', ant.aba, 'Aba de origem (última conta): ' + ant.aba);
+          por('descricao', ant.descricao, 'Descrição (última conta): ' + ant.descricao);
+          por('sc', ant.sc, 'SC (última conta): ' + ant.sc); por('pc', ant.pc, 'PC (última conta): ' + ant.pc);
+          por('cc', ant.cc, 'CC (última conta)'); por('filial', ant.filial, 'Filial (última conta)');
+          if (!$('#m_comp').value && $('#m_venc').value && ant.comp && ant.venc) {   // mesma distância entre competência e vencimento da última conta
+            const dif = (+ant.venc.slice(0,4) * 12 + +ant.venc.slice(5,7)) - (+ant.comp.slice(0,4) * 12 + +ant.comp.slice(5,7));
+            const vv = $('#m_venc').value, t = +vv.slice(0,4) * 12 + (+vv.slice(5,7) - 1) - dif;
+            por('comp', Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'), 'Competência (pelo padrão da última conta): ' + MES[t % 12] + '/' + Math.floor(t / 12));
+          }
+        }
+      }
+      lido.style.color = 'var(--vd)';
+      lido.textContent = (msgs.length ? msgs.join('\n') : 'Não reconheci dados no boleto.') + '\nConfira tudo e preencha o que faltar (campos em amarelo).';
+    } catch (e) { lido.style.color = 'var(--vm)'; lido.textContent = 'Não consegui ler o PDF: ' + e.message; }
+  }
+  function extrair(t){
+    const r = {}, T = t.replace(/\s+/g, ' '), U = T.toUpperCase();
+    if (/ENEL|ELETROPAULO/.test(U)) { r.tipo = 'Energia (Enel)'; r.aba = 'Enel'; }
+    else if (/SABESP/.test(U)) { r.tipo = 'Água (Sabesp)'; r.aba = 'Sabesp'; }
+    else if (/CLARO|NET SERVI|EMBRATEL/.test(U)) { r.tipo = 'Internet (Claro)'; r.aba = 'Claro'; }
+    else if (/CONDOM/.test(U)) { r.tipo = 'Apartamento (AP 13 Torre A)'; r.aba = 'Aluguel( Condominio)'; }
+    // linha digitável bancária (47 dígitos): fator de vencimento + valor
+    const so = T.replace(/[^\d\s.\-]/g, ' ');
+    const mb = so.match(/(\d{5})\.?(\d{5})\s*(\d{5})\.?(\d{6})\s*(\d{5})\.?(\d{6})\s*(\d)\s*(\d{4})(\d{10})/);
+    if (mb) {
+      const fator = +mb[8], valor = +mb[9] / 100;
+      if (valor > 0) r.valor = valor;
+      if (fator >= 1000) {
+        let d = new Date(Date.UTC(1997, 9, 7) + fator * 864e5);
+        if (d < new Date(Date.UTC(2025, 1, 22))) d = new Date(d.getTime() + 9000 * 864e5);   // fator reiniciou em 22/02/2025
+        r.venc = d.toISOString().slice(0, 10);
+      }
+    } else {
+      // arrecadação/concessionárias (48 dígitos, começa com 8): valor nas posições 5 a 15
+      const ma = so.match(/(8\d{10})[\s\-]*\d\s*(\d{11})[\s\-]*\d\s*(\d{11})[\s\-]*\d\s*(\d{11})[\s\-]*\d/);
+      if (ma) { const cod = ma[1] + ma[2] + ma[3] + ma[4]; if (cod[2] === '6' || cod[2] === '8') { const v = +cod.slice(4, 15) / 100; if (v > 0) r.valor = v; } }
+    }
+    const data = s => { const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+    if (!r.venc) { const m = T.match(/VENCIMENTO[^0-9]{0,40}(\d{2}\/\d{2}\/\d{4})/i); if (m) r.venc = data(m[1]); }
+    if (!r.valor) {
+      const m = T.match(/(?:TOTAL A PAGAR|VALOR DO DOCUMENTO|VALOR COBRADO|VALOR A PAGAR|VALOR)[^0-9]{0,30}([\d.]+,\d{2})/i);
+      if (m) r.valor = num(m[1]);
+    }
+    const mr = T.match(/(?:REFER[ÊE]NCIA|M[ÊE]S\s*(?:DE\s*)?REF\.?|COMPET[ÊE]NCIA)[^0-9A-Z]{0,15}(\d{2})\/(\d{4})/i);
+    if (mr && +mr[1] >= 1 && +mr[1] <= 12) r.comp = mr[2] + '-' + mr[1];
+    else {
+      const mm = T.match(/(?:REFER[ÊE]NCIA|M[ÊE]S\s*(?:DE\s*)?REF\.?|COMPET[ÊE]NCIA)[^A-Z]{0,15}(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-ZÇ]*[\s\/\-]*(\d{4})/i);
+      if (mm) r.comp = mm[2] + '-' + String(['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'].indexOf(mm[1].toUpperCase()) + 1).padStart(2, '0');
+    }
+    return r;
+  }
+
+  // ---------- Excel / imprimir ----------
+  $('#btExcel').onclick = () => {
+    const fs = filtradas(), cel = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const linhas = [COLS.map(c => c[1]).join(';')].concat(fs.map(c => COLS.map(([k]) => {
+      if (k === 'sit') return cel(situacao(c)[0]);
+      if (k === 'valor') return String(c.valor.toFixed(2)).replace('.', ',');
+      if (k === 'comp') return cel(compTxt(c.comp));
+      if (['venc','dtPreNota','prevPag','dtPag'].includes(k)) return br(c[k]);
+      return cel(c[k]);
+    }).join(';')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + linhas.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'Contas_galpao_' + hoje() + '.csv'; a.click();
+  };
+  $('#btImprimir').onclick = () => window.print();
+
+  iniciar();
+})();
+</script>
+</body>
+</html>
